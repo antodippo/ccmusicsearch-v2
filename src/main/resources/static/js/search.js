@@ -13,8 +13,7 @@
 
     /*
      * Reporting goes out as an event rather than a call, so this file never has to know
-     * whether anything is listening. analytics.js is the only thing that does. The names
-     * below are the ones GA4 wants, which saves translating them on the way out.
+     * whether anything is listening. analytics.js is the only thing that does.
      */
     function track(name, params) {
         document.dispatchEvent(new CustomEvent('ccms:track', { detail: { name: name, params: params } }));
@@ -54,6 +53,39 @@
     var tempoRange = setupRange('tempo', document.getElementById('tempo-value'), function (lo, hi) {
         return lo + ' – ' + hi + ' BPM';
     });
+
+    var appEl = document.querySelector('.app');
+    var lastMatched = rows.length;
+    var reportedEmpty = false;
+
+    function activeFilterCount() {
+        return sources.size
+            + licences.size
+            + (commercialOnly ? 1 : 0)
+            + (lengthRange && lengthRange.narrowed() ? 1 : 0)
+            + (tempoRange && tempoRange.narrowed() ? 1 : 0);
+    }
+
+    function activeFilterTypes() {
+        var types = [];
+        if (commercialOnly) types.push('commercial');
+        if (lengthRange && lengthRange.narrowed()) types.push('length');
+        if (licences.size) types.push('licence');
+        if (sources.size) types.push('source');
+        if (tempoRange && tempoRange.narrowed()) types.push('tempo');
+        return types;
+    }
+
+    function checkEmpty(lastFilterType) {
+        if (lastMatched === 0 && !reportedEmpty && activeFilterCount() > 0) {
+            reportedEmpty = true;
+            track('filter_empty', {
+                last_filter_type: lastFilterType,
+                active_filters: activeFilterTypes().join(','),
+                result_count: rows.length
+            });
+        }
+    }
 
     /* ── filtering ─────────────────────────────────────────────────────────── */
 
@@ -114,6 +146,10 @@
             row.hidden = matched > shown;
         });
 
+        lastMatched = matched;
+        if (matched > 0) reportedEmpty = false;
+        if (appEl) appEl.dataset.activeFilters = String(activeFilterCount());
+
         setAll('[data-visible-count]', String(matched));
         setAll('[data-result-noun]', plural(matched, 'result'));
         setAll('[data-visible-sources]', String(services.size));
@@ -137,7 +173,14 @@
             toggleIn(sources, key);
             button.setAttribute('aria-pressed', sources.has(key) ? 'true' : 'false');
             refilter();
-            track('filter_apply', { filter_type: 'source', filter_value: key });
+            track('filter_apply', {
+                filter_type: 'source',
+                filter_value: key,
+                action: sources.has(key) ? 'add' : 'remove',
+                visible_count: lastMatched,
+                active_filter_count: activeFilterCount()
+            });
+            checkEmpty('source');
         });
     });
 
@@ -149,7 +192,14 @@
             toggleIn(licences, key);
             button.setAttribute('aria-pressed', licences.has(key) ? 'true' : 'false');
             refilter();
-            track('filter_apply', { filter_type: 'licence', filter_value: key });
+            track('filter_apply', {
+                filter_type: 'licence',
+                filter_value: key,
+                action: licences.has(key) ? 'add' : 'remove',
+                visible_count: lastMatched,
+                active_filter_count: activeFilterCount()
+            });
+            checkEmpty('licence');
         });
     });
 
@@ -158,7 +208,14 @@
         commercialInput.addEventListener('change', function () {
             commercialOnly = commercialInput.checked;
             refilter();
-            track('filter_apply', { filter_type: 'commercial', filter_value: String(commercialOnly) });
+            track('filter_apply', {
+                filter_type: 'commercial',
+                filter_value: String(commercialOnly),
+                action: commercialOnly ? 'add' : 'remove',
+                visible_count: lastMatched,
+                active_filter_count: activeFilterCount()
+            });
+            checkEmpty('commercial');
         });
     }
 
@@ -172,7 +229,7 @@
             });
             reorder();
             refilter();
-            track('sort_change', { sort_by: sort });
+            track('sort_change', { sort_by: sort, result_count: rows.length });
         });
     });
 
@@ -180,7 +237,11 @@
         loadMore.addEventListener('click', function () {
             shown += PAGE_SIZE;
             apply();
-            track('load_more', { results_shown: shown });
+            track('load_more', {
+                results_shown: shown,
+                page_number: Math.ceil(shown / PAGE_SIZE),
+                visible_count: lastMatched
+            });
         });
     }
 
@@ -189,6 +250,9 @@
     });
 
     function reset() {
+        var prevCount = activeFilterCount();
+        var fromEmpty = lastMatched === 0;
+
         sources.clear();
         licences.clear();
         commercialOnly = false;
@@ -201,7 +265,9 @@
         if (tempoRange) tempoRange.reset();
 
         refilter();
-        track('filter_reset', {});
+        if (prevCount > 0) {
+            track('filter_reset', { from_empty: fromEmpty, active_filter_count: prevCount });
+        }
     }
 
     function setAll(selector, text) {
@@ -269,7 +335,14 @@
         // A drag fires 'input' the whole way across, so the filtering keeps up live while
         // the reporting waits for the handle to settle on a value worth recording.
         var report = debounce(function () {
-            track('filter_apply', { filter_type: name, filter_value: api.lo + '-' + api.hi });
+            track('filter_apply', {
+                filter_type: name,
+                filter_value: api.lo + '-' + api.hi,
+                action: api.narrowed() ? 'set' : 'clear',
+                visible_count: lastMatched,
+                active_filter_count: activeFilterCount()
+            });
+            checkEmpty(name);
         }, 500);
 
         // The handles share a track, so each one stops at the other rather than crossing.
@@ -334,9 +407,13 @@
     }
 
     function setSheet(open) {
+        var wasOpen = rail.dataset.open === 'true';
         rail.dataset.open = open ? 'true' : 'false';
         openButton.setAttribute('aria-expanded', open ? 'true' : 'false');
         backdrop.hidden = !open;
+        if (open && !wasOpen) {
+            track('filters_drawer_open', { active_filter_count: activeFilterCount() });
+        }
     }
 
     /* ── the mobile chip row mirrors what the sheet is doing ───────────────── */
