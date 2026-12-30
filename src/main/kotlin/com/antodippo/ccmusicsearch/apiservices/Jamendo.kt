@@ -95,7 +95,8 @@ class Jamendo(private val apiClient: APIClient) : APIService {
                 date = LocalDate.parse(track["releasedate"].asText()),
                 externalLink = URI.create(track["shareurl"].asText()),
                 license = CCLicense.fromUrl(track["license_ccurl"].asText()),
-                service = SearchService.JAMENDO
+                service = SearchService.JAMENDO,
+                previewUrl = track["audio"]?.asText()?.takeIf { it.isNotBlank() }?.let { runCatching { URI.create(it) }.getOrNull() }
             )
         } catch (e: Exception) {
             logger.warn { "Skipping Jamendo track ${track["id"]?.asText()}: ${e.message}" }

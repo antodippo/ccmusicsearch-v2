@@ -463,5 +463,183 @@
         return button ? button.textContent : key;
     }
 
+    /* ── inline audio preview player ───────────────────────────────────────── */
+
+    var playerBar = document.getElementById('player');
+    var playerToggle = document.getElementById('player-toggle');
+    var playerDot = document.getElementById('player-dot');
+    var playerTitle = document.getElementById('player-title');
+    var playerAuthor = document.getElementById('player-author');
+    var playerStatus = document.getElementById('player-status');
+    var playerSeek = document.getElementById('player-seek');
+    var playerTime = document.getElementById('player-time');
+    var playerOpen = document.getElementById('player-open');
+    var playerClose = document.getElementById('player-close');
+
+    var audio = new Audio();
+    audio.preload = 'none';
+    var activeRow = null;
+    var activeButton = null;
+
+    function visiblePositionOf(row) {
+        var pos = 0;
+        var prev = row.previousElementSibling;
+        while (prev) {
+            if (!prev.hidden && prev.classList && prev.classList.contains('row')) {
+                pos++;
+            }
+            prev = prev.previousElementSibling;
+        }
+        return pos;
+    }
+
+    function setPlayingState(playing) {
+        if (activeRow) activeRow.classList.toggle('is-playing', playing);
+        if (activeButton) activeButton.setAttribute('aria-pressed', playing ? 'true' : 'false');
+        if (playerToggle) {
+            playerToggle.setAttribute('aria-pressed', playing ? 'true' : 'false');
+            playerToggle.setAttribute('aria-label', playing ? 'Pause preview' : 'Resume preview');
+        }
+        if (playerBar) playerBar.classList.toggle('is-playing', playing);
+    }
+
+    function updateTimeDisplay() {
+        var current = isFinite(audio.currentTime) ? audio.currentTime : 0;
+        var fallback = activeRow ? (Number(activeRow.dataset.duration) || 0) : 0;
+        var total = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : fallback;
+
+        if (playerSeek) {
+            playerSeek.value = total > 0 ? String(Math.min(100, Math.round((current / total) * 100))) : '0';
+        }
+        if (playerTime) {
+            playerTime.textContent = formatDuration(current) + ' / ' + (total > 0 ? formatDuration(total) : '—');
+        }
+    }
+
+    function stopPreview() {
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+        setPlayingState(false);
+        activeRow = null;
+        activeButton = null;
+        if (playerBar) playerBar.hidden = true;
+    }
+
+    function startPreview(button) {
+        var row = button.closest('.row');
+        var url = button.dataset.preview;
+        if (!row || !url) return;
+
+        if (activeButton === button) {
+            if (audio.paused) {
+                audio.play().catch(function () { /* handled by error listener */ });
+            } else {
+                audio.pause();
+            }
+            return;
+        }
+
+        if (activeRow) {
+            setPlayingState(false);
+        }
+
+        activeRow = row;
+        activeButton = button;
+
+        if (playerBar) {
+            playerBar.hidden = false;
+            var titleEl = row.querySelector('.row-title');
+            var authorEl = row.querySelector('.row-author');
+            var listenEl = row.querySelector('.row-listen');
+
+            if (playerDot) playerDot.className = 'dot dot-' + row.dataset.service;
+            if (playerTitle) playerTitle.textContent = titleEl ? titleEl.textContent : '';
+            if (playerAuthor) {
+                var authorText = authorEl ? authorEl.textContent : '';
+                playerAuthor.textContent = authorText;
+                playerAuthor.hidden = !authorText;
+            }
+            if (playerStatus) {
+                playerStatus.textContent = '';
+                playerStatus.hidden = true;
+            }
+            if (playerOpen && listenEl) {
+                playerOpen.href = listenEl.href;
+            }
+        }
+
+        audio.src = url;
+        updateTimeDisplay();
+        setPlayingState(true);
+
+        var playPromise = audio.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(function () {
+                setPlayingState(false);
+            });
+        }
+
+        track('preview_play', {
+            service: row.dataset.service,
+            licence: row.dataset.licence,
+            commercial_ok: row.dataset.commercial === 'true',
+            position: Number(row.dataset.position),
+            visible_position: visiblePositionOf(row),
+            was_filtered: activeFilterCount() > 0
+        });
+    }
+
+    rowsList.addEventListener('click', function (event) {
+        var button = event.target.closest ? event.target.closest('.disc-play') : null;
+        if (!button) return;
+        startPreview(button);
+    });
+
+    if (playerToggle) {
+        playerToggle.addEventListener('click', function () {
+            if (!activeButton) return;
+            if (audio.paused) {
+                audio.play().catch(function () { setPlayingState(false); });
+            } else {
+                audio.pause();
+            }
+        });
+    }
+
+    if (playerClose) {
+        playerClose.addEventListener('click', stopPreview);
+    }
+
+    if (playerSeek) {
+        playerSeek.addEventListener('input', function () {
+            if (isFinite(audio.duration) && audio.duration > 0) {
+                audio.currentTime = (Number(playerSeek.value) / 100) * audio.duration;
+            }
+        });
+    }
+
+    audio.addEventListener('play', function () {
+        if (playerStatus) playerStatus.hidden = true;
+        setPlayingState(true);
+    });
+    audio.addEventListener('pause', function () {
+        setPlayingState(false);
+    });
+    audio.addEventListener('ended', function () {
+        setPlayingState(false);
+        updateTimeDisplay();
+    });
+    audio.addEventListener('loadedmetadata', updateTimeDisplay);
+    audio.addEventListener('timeupdate', updateTimeDisplay);
+    audio.addEventListener('error', function () {
+        if (!activeRow) return;
+        setPlayingState(false);
+        if (playerStatus) {
+            playerStatus.textContent = 'Preview unavailable — use Listen to open on source';
+            playerStatus.hidden = false;
+        }
+    });
+
     apply();
 })();

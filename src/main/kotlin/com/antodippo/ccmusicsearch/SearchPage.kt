@@ -196,12 +196,15 @@ data class SongView(
     val popularityLabel: String,
     val hasPopularity: Boolean,
     val externalLink: String,
+    val previewUrl: String? = null,
+    val hasPreview: Boolean = previewUrl != null,
     val discClass: String,
     val position: Int,
 ) {
     companion object {
         fun of(result: SearchResult, index: Int): SongView {
             val tags = tagList(result.tags)
+            val preview = result.previewUrl?.toString()
 
             return SongView(
                 title = result.title,
@@ -229,6 +232,8 @@ data class SongView(
                 popularityLabel = popularityLabel(result),
                 hasPopularity = result.popularity != null,
                 externalLink = result.externalLink.toString(),
+                previewUrl = preview,
+                hasPreview = preview != null,
                 // Six label colours, cycled, so a long list still reads as a stack of records.
                 discClass = "disc-${index % 6 + 1}",
                 position = index,

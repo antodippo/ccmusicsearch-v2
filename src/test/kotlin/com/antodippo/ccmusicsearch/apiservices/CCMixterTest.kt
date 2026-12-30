@@ -32,7 +32,8 @@ class CCMixterTest {
                 externalLink = URI.create("http://ccmixter.org/files/Reiswerk/46456"),
                 license = CCLicense.CC_BY_NC,
                 service = SearchService.CCMIXTER,
-                popularity = 6
+                popularity = 6,
+                previewUrl = URI.create("https://ccmixter.org/content/Reiswerk/Reiswerk_-_Luwan_House_feat_Sonja_V.mp3")
             ),
             SearchResult(
                 author = "JeffSpeed68",
@@ -44,7 +45,8 @@ class CCMixterTest {
                 externalLink = URI.create("http://ccmixter.org/files/JeffSpeed68/46416"),
                 license = CCLicense.CC_BY,
                 service = SearchService.CCMIXTER,
-                popularity = 9
+                popularity = 9,
+                previewUrl = URI.create("https://ccmixter.org/content/JeffSpeed68/JeffSpeed68_-_Procrastinating_in_The_Sun.mp3")
             )
         )
 
@@ -95,7 +97,8 @@ class CCMixterTest {
                 externalLink = URI.create("http://ccmixter.org/files/Reiswerk/46456"),
                 license = CCLicense.CC_BY_NC,
                 service = SearchService.CCMIXTER,
-                popularity = 6
+                popularity = 6,
+                previewUrl = URI.create("https://ccmixter.org/content/Reiswerk/Reiswerk_-_Luwan_House_feat_Sonja_V.mp3")
             ),
             // No audio file at all: kept, with the length left unknown.
             SearchResult(
@@ -108,7 +111,8 @@ class CCMixterTest {
                 externalLink = URI.create("https://ccmixter.org/files/Puma_Tunes/70960"),
                 license = CCLicense.CC_BY_NC,
                 service = SearchService.CCMIXTER,
-                popularity = null
+                popularity = null,
+                previewUrl = null
             ),
             // No upload_extra: kept, without tempo or tags.
             SearchResult(
@@ -121,7 +125,8 @@ class CCMixterTest {
                 externalLink = URI.create("http://ccmixter.org/files/Reiswerk/90001"),
                 license = CCLicense.CC_BY_NC,
                 service = SearchService.CCMIXTER,
-                popularity = 6
+                popularity = 6,
+                previewUrl = URI.create("https://ccmixter.org/content/Reiswerk/Reiswerk_-_Luwan_House_feat_Sonja_V.mp3")
             )
             // The last upload's date cannot be read, and SearchResult.date is not nullable,
             // so that one alone is dropped.
