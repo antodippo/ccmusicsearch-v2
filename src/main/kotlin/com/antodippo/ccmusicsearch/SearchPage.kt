@@ -26,6 +26,9 @@ data class SearchPage(
     val licences: List<LicenceView>,
     val length: RangeView,
     val tempo: RangeView,
+    val nonLatinQuery: Boolean = false,
+    val queryHint: String? = null,
+    val hasQueryHint: Boolean = queryHint != null,
 ) {
     companion object {
 
@@ -38,11 +41,13 @@ data class SearchPage(
             val sourceCount = results.map { it.service }.distinct().size
             val resultNoun = plural(songs.size, "result")
             val sourceNoun = plural(sourceCount, "source")
+            val hasResults = songs.isNotEmpty()
+            val hint = queryHint(query, hasResults)
 
             return SearchPage(
                 q = query.orEmpty(),
                 hasQuery = query != null,
-                hasResults = songs.isNotEmpty(),
+                hasResults = hasResults,
                 resultCount = songs.size,
                 resultNoun = resultNoun,
                 sourceCount = sourceCount,
@@ -54,6 +59,9 @@ data class SearchPage(
                 licences = licences(results),
                 length = lengthRange(results),
                 tempo = tempoRange(results),
+                nonLatinQuery = query != null && containsNonLatinScript(query),
+                queryHint = hint,
+                hasQueryHint = hint != null,
             )
         }
 
@@ -113,11 +121,50 @@ data class SearchPage(
         }
 
         private fun licences(results: List<SearchResult>): List<LicenceView> {
-            val present = results.map { it.license }.toSet()
+            val counts = results.groupingBy { it.license }.eachCount()
 
             return CCLicense.values()
-                .filter { it in present }
-                .map { LicenceView(key = it.name, label = it.label()) }
+                .filter { it in counts }
+                .map {
+                    LicenceView(
+                        key = it.name,
+                        label = it.label(),
+                        count = counts.getValue(it),
+                        commercial = it.allowsCommercialUse(),
+                    )
+                }
+        }
+
+        /**
+         * True when the query carries any letter outside the Latin script (Han, Arabic,
+         * Cyrillic, Hangul, Kana, Devanagari, etc.). Accented Latin letters such as "café"
+         * or "Znajdź" stay in UnicodeScript.LATIN and do not trip this.
+         */
+        internal fun containsNonLatinScript(query: String): Boolean =
+            query.codePoints().anyMatch { cp ->
+                if (!Character.isLetter(cp)) return@anyMatch false
+                val script = Character.UnicodeScript.of(cp)
+                script != Character.UnicodeScript.LATIN &&
+                    script != Character.UnicodeScript.COMMON &&
+                    script != Character.UnicodeScript.INHERITED
+            }
+
+        private val URL_PATTERN = Regex("""https?://|www\.""", RegexOption.IGNORE_CASE)
+        private val WHITESPACE = Regex("""\s+""")
+        private const val LONG_QUERY_WORDS = 6
+
+        private fun queryHint(query: String?, hasResults: Boolean): String? {
+            if (query == null || !hasResults) return null
+            val trimmed = query.trim()
+            if (URL_PATTERN.containsMatchIn(trimmed)) {
+                return "That looks like a link — CCMusic Search matches keywords rather than URLs. " +
+                    "Try an artist name, genre, or mood instead."
+            }
+            if (trimmed.split(WHITESPACE).size >= LONG_QUERY_WORDS) {
+                return "Long descriptions can bring back loose matches — try 2–3 keywords for genre, " +
+                    "mood, or instrument (for example, “upbeat pop” or “dark cinematic”)."
+            }
+            return null
         }
 
         private fun lengthRange(results: List<SearchResult>): RangeView {
@@ -271,6 +318,8 @@ data class FacetView(
 data class LicenceView(
     val key: String,
     val label: String,
+    val count: Int = 0,
+    val commercial: Boolean = false,
 )
 
 /**

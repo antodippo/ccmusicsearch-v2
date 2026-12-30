@@ -158,6 +158,9 @@
                 </svg>
                 Filters<span id="filters-count"></span>
             </button>
+            <button class="chiprow-toggle" type="button" id="commercial-quick" aria-pressed="false">
+                Commercial OK
+            </button>
         </div>
         {{/hasResults}}
     </header>
@@ -204,7 +207,10 @@
                         <div class="licences" role="group" aria-label="Licence">
                             {{#licences}}
                             <button class="tag tag-outline licence-chip" type="button" aria-pressed="false"
-                                    data-licence="{{key}}">{{label}}</button>
+                                    data-licence="{{key}}" data-commercial="{{commercial}}">
+                                <span class="licence-chip-name">{{label}}</span>
+                                <span class="licence-chip-count tabular">{{count}}</span>
+                            </button>
                             {{/licences}}
                         </div>
                     </div>
@@ -303,6 +309,10 @@
                 {{/hasResults}}
             </div>
 
+            {{#hasQueryHint}}
+            <p class="query-hint" role="note">{{queryHint}}</p>
+            {{/hasQueryHint}}
+
             <ol class="rows" id="rows">
                 {{#results}}
                 <li class="row"
@@ -390,6 +400,9 @@
             <div class="notice">
                 <h2>No music found</h2>
                 <p>Nothing came back for “{{q}}”. Try a different word, an artist name, or a mood.</p>
+                {{#nonLatinQuery}}
+                <p class="notice-tip">The catalogues searched here index almost everything in English or Latin script — try an English mood or genre (like <em>ambient</em>, <em>acoustic</em>, or <em>pop</em>) or a romanised name.</p>
+                {{/nonLatinQuery}}
             </div>
             {{/hasResults}}
         </main>

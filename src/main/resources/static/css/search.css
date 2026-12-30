@@ -213,6 +213,25 @@ html:not([data-js]) .player { display: none; }
   font-weight: 600;
   cursor: pointer;
 }
+.chiprow-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border: 1px solid var(--color-divider);
+  border-radius: 999px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chiprow-toggle[aria-pressed="true"] {
+  background: var(--color-accent-2-200);
+  color: var(--color-accent-2-800);
+  border-color: var(--color-accent-2-400);
+}
 
 /* ── workspace ───────────────────────────────────────────────────────────── */
 
@@ -391,17 +410,29 @@ html:not([data-js]) .player { display: none; }
 }
 .licence-chip {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   white-space: nowrap;
   font-size: 12px;
   font-family: inherit;
   background: transparent;
   cursor: pointer;
 }
-.licence-chip:hover { background: color-mix(in srgb, var(--color-accent) 10%, transparent); }
+.licence-chip-count {
+  font-size: 11px;
+  opacity: .6;
+}
+.licence-chip:hover:not(:disabled) { background: color-mix(in srgb, var(--color-accent) 10%, transparent); }
 .licence-chip[aria-pressed="true"] {
   background: var(--color-accent);
   color: var(--color-bg);
   border-color: var(--color-accent);
+}
+.licence-chip[aria-pressed="true"] .licence-chip-count { opacity: .85; }
+.licence-chip:disabled {
+  opacity: .4;
+  cursor: not-allowed;
 }
 
 /* two-handle range — two native sliders stacked over one track */
@@ -831,6 +862,17 @@ html:not([data-js]) .player { display: none; }
 
 /* ── empty / first-visit states ──────────────────────────────────────────── */
 
+.query-hint {
+  margin: 12px 0 6px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  font-size: 13px;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--color-text) 78%, transparent);
+}
+
 .notice {
   max-width: 460px;
   margin: 48px auto;
@@ -844,6 +886,15 @@ html:not([data-js]) .player { display: none; }
 .notice p {
   font-size: 14px;
   color: color-mix(in srgb, var(--color-text) 58%, transparent);
+}
+.notice-tip {
+  margin-top: var(--space-4);
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  color: color-mix(in srgb, var(--color-text) 78%, transparent) !important;
+  text-align: left;
 }
 
 .welcome {
