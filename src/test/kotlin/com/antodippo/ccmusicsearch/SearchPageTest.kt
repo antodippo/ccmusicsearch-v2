@@ -282,4 +282,49 @@ class SearchPageTest {
         assertFalse(withoutPreview.hasPreview)
         assertEquals(null, withoutPreview.previewUrl)
     }
+
+    @Test
+    fun testItCountsResultsPerLicenceAndMarksCommercialOnes() {
+        val page = pageOf(
+            result(license = CCLicense.CC_BY_NC),
+            result(license = CCLicense.CC0),
+            result(license = CCLicense.CC_BY_NC)
+        )
+
+        val cc0 = page.licences.first { it.key == "CC0" }
+        assertEquals(1, cc0.count)
+        assertTrue(cc0.commercial)
+
+        val nc = page.licences.first { it.key == "CC_BY_NC" }
+        assertEquals(2, nc.count)
+        assertFalse(nc.commercial)
+    }
+
+    @Test
+    fun testItDetectsNonLatinQueriesWithoutFlaggingAccentedLatin() {
+        assertTrue(SearchPage.from("辞九门回忆", emptyList()).nonLatinQuery)
+        assertTrue(SearchPage.from("恋爱ing", emptyList()).nonLatinQuery)
+        assertTrue(SearchPage.from("قران", emptyList()).nonLatinQuery)
+        assertTrue(SearchPage.from("музыка", emptyList()).nonLatinQuery)
+
+        assertFalse(SearchPage.from("café", emptyList()).nonLatinQuery)
+        assertFalse(SearchPage.from("Znajdź swój blask", emptyList()).nonLatinQuery)
+        assertFalse(SearchPage.from("bossa nova", emptyList()).nonLatinQuery)
+        assertFalse(SearchPage.from(null, emptyList()).nonLatinQuery)
+    }
+
+    @Test
+    fun testItOffersAHintWhenResultsComeFromAUrlOrLongDescription() {
+        val urlPage = SearchPage.from("https://youtu.be/b0q5pr1xpa0", listOf(result()))
+        assertTrue(urlPage.hasQueryHint)
+        assertTrue(urlPage.queryHint!!.contains("URLs"))
+
+        val longPage = SearchPage.from("pop instrumental song in 120 bpm cheery", listOf(result()))
+        assertTrue(longPage.hasQueryHint)
+        assertTrue(longPage.queryHint!!.contains("2–3 keywords"))
+
+        // Short queries and zero-result pages do not show the results hint banner.
+        assertFalse(SearchPage.from("bossa nova", listOf(result())).hasQueryHint)
+        assertFalse(SearchPage.from("pop instrumental song in 120 bpm cheery", emptyList()).hasQueryHint)
+    }
 }

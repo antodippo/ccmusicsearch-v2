@@ -89,11 +89,10 @@
 
     /* ── filtering ─────────────────────────────────────────────────────────── */
 
-    function matches(row) {
+    function matchesWithoutLicence(row) {
         var data = row.dataset;
 
         if (sources.size && !sources.has(data.service)) return false;
-        if (licences.size && !licences.has(data.licence)) return false;
         if (commercialOnly && data.commercial !== 'true') return false;
 
         // A missing length or tempo is not a reason to hide a track: most services
@@ -107,6 +106,12 @@
             if (bpm > 0 && (bpm < tempoRange.lo || bpm > tempoRange.hi)) return false;
         }
 
+        return true;
+    }
+
+    function matches(row) {
+        if (!matchesWithoutLicence(row)) return false;
+        if (licences.size && !licences.has(row.dataset.licence)) return false;
         return true;
     }
 
@@ -131,6 +136,96 @@
 
     var loadMore = document.getElementById('load-more');
     var noMatches = document.getElementById('no-matches');
+    var licenceButtons = Array.prototype.slice.call(document.querySelectorAll('.licence-chip'));
+    var commercialInput = document.getElementById('commercial-only');
+    var commercialQuick = document.getElementById('commercial-quick');
+
+    /*
+     * Live counts and reachability for every licence chip. A chip that cannot match
+     * anything under the other active filters (for example, CC BY-NC while Commercial
+     * use OK is switched on) is dimmed and disabled so a click cannot strand the user
+     * on an empty list.
+     */
+    function syncLicenceChips() {
+        var counts = {};
+        ordered.forEach(function (row) {
+            if (!matchesWithoutLicence(row)) return;
+            var key = row.dataset.licence;
+            counts[key] = (counts[key] || 0) + 1;
+        });
+
+        licenceButtons.forEach(function (button) {
+            var key = button.dataset.licence;
+            var commercialBlocked = commercialOnly && button.dataset.commercial !== 'true';
+            var count = commercialBlocked ? 0 : (counts[key] || 0);
+            var countEl = button.querySelector('.licence-chip-count');
+            if (countEl) countEl.textContent = String(count);
+
+            var pressed = licences.has(key);
+            button.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+            button.disabled = commercialBlocked || (count === 0 && !pressed);
+        });
+    }
+
+    function syncCommercialControls() {
+        if (commercialInput) commercialInput.checked = commercialOnly;
+        if (commercialQuick) commercialQuick.setAttribute('aria-pressed', commercialOnly ? 'true' : 'false');
+    }
+
+    /*
+     * Persist source, licence and commercial choices across searches in this tab.
+     * Length and tempo ranges are not carried over because their bounds belong to
+     * each search's own result set.
+     */
+    var FILTER_STORAGE_KEY = 'ccmusic-filters';
+
+    function saveFilters() {
+        try {
+            if (!sources.size && !licences.size && !commercialOnly) {
+                sessionStorage.removeItem(FILTER_STORAGE_KEY);
+                return;
+            }
+            sessionStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify({
+                sources: Array.from(sources),
+                licences: Array.from(licences),
+                commercialOnly: commercialOnly
+            }));
+        } catch (e) { /* private mode or quota: filters stay in memory only */ }
+    }
+
+    function restoreFilters() {
+        var saved = null;
+        try {
+            var raw = sessionStorage.getItem(FILTER_STORAGE_KEY);
+            if (raw) saved = JSON.parse(raw);
+        } catch (e) { return; }
+
+        if (!saved || typeof saved !== 'object') return;
+
+        if (Array.isArray(saved.sources)) {
+            saved.sources.forEach(function (key) {
+                var button = document.querySelector('[data-facet="' + key + '"]');
+                if (button && !button.disabled) {
+                    sources.add(key);
+                    button.setAttribute('aria-pressed', 'true');
+                }
+            });
+        }
+
+        commercialOnly = Boolean(saved.commercialOnly);
+
+        if (Array.isArray(saved.licences)) {
+            saved.licences.forEach(function (key) {
+                var button = document.querySelector('.licence-chip[data-licence="' + key + '"]');
+                if (!button) return;
+                if (commercialOnly && button.dataset.commercial !== 'true') return;
+                licences.add(key);
+                button.setAttribute('aria-pressed', 'true');
+            });
+        }
+
+        syncCommercialControls();
+    }
 
     function apply() {
         var matched = 0;
@@ -157,12 +252,36 @@
         if (loadMore) loadMore.hidden = matched <= shown;
         if (noMatches) noMatches.hidden = matched > 0;
 
+        syncLicenceChips();
+        syncCommercialControls();
         renderChips();
     }
 
     function refilter() {
         shown = PAGE_SIZE;
         apply();
+    }
+
+    function setCommercialOnly(next) {
+        commercialOnly = Boolean(next);
+        if (commercialOnly) {
+            // Drop any non-commercial licence chips so Commercial OK cannot combine with NC.
+            licenceButtons.forEach(function (button) {
+                if (button.dataset.commercial !== 'true') {
+                    licences.delete(button.dataset.licence);
+                }
+            });
+        }
+        refilter();
+        saveFilters();
+        track('filter_apply', {
+            filter_type: 'commercial',
+            filter_value: 'true',
+            action: commercialOnly ? 'add' : 'remove',
+            visible_count: lastMatched,
+            active_filter_count: activeFilterCount()
+        });
+        checkEmpty('commercial');
     }
 
     /* ── controls ──────────────────────────────────────────────────────────── */
@@ -173,6 +292,7 @@
             toggleIn(sources, key);
             button.setAttribute('aria-pressed', sources.has(key) ? 'true' : 'false');
             refilter();
+            saveFilters();
             track('filter_apply', {
                 filter_type: 'source',
                 filter_value: key,
@@ -186,12 +306,14 @@
 
     // Scoped to the chips: every result row also carries a data-licence, and binding
     // those would turn a click anywhere on a row into a filter toggle.
-    Array.prototype.forEach.call(document.querySelectorAll('.licence-chip'), function (button) {
+    licenceButtons.forEach(function (button) {
         button.addEventListener('click', function () {
+            if (button.disabled) return;
             var key = button.dataset.licence;
             toggleIn(licences, key);
             button.setAttribute('aria-pressed', licences.has(key) ? 'true' : 'false');
             refilter();
+            saveFilters();
             track('filter_apply', {
                 filter_type: 'licence',
                 filter_value: key,
@@ -203,19 +325,15 @@
         });
     });
 
-    var commercialInput = document.getElementById('commercial-only');
     if (commercialInput) {
         commercialInput.addEventListener('change', function () {
-            commercialOnly = commercialInput.checked;
-            refilter();
-            track('filter_apply', {
-                filter_type: 'commercial',
-                filter_value: String(commercialOnly),
-                action: commercialOnly ? 'add' : 'remove',
-                visible_count: lastMatched,
-                active_filter_count: activeFilterCount()
-            });
-            checkEmpty('commercial');
+            setCommercialOnly(commercialInput.checked);
+        });
+    }
+
+    if (commercialQuick) {
+        commercialQuick.addEventListener('click', function () {
+            setCommercialOnly(!commercialOnly);
         });
     }
 
@@ -260,11 +378,12 @@
         Array.prototype.forEach.call(document.querySelectorAll('.facet, .licence-chip'), function (el) {
             el.setAttribute('aria-pressed', 'false');
         });
-        if (commercialInput) commercialInput.checked = false;
+        syncCommercialControls();
         if (lengthRange) lengthRange.reset();
         if (tempoRange) tempoRange.reset();
 
         refilter();
+        saveFilters();
         if (prevCount > 0) {
             track('filter_reset', { from_empty: fromEmpty, active_filter_count: prevCount });
         }
@@ -431,7 +550,6 @@
         licences.forEach(function (key) {
             active.push(labelForLicence(key));
         });
-        if (commercialOnly) active.push('Commercial OK');
         if (lengthRange && lengthRange.narrowed()) {
             active.push(formatDuration(lengthRange.lo) + '–' + formatDuration(lengthRange.hi));
         }
@@ -439,7 +557,8 @@
             active.push(tempoRange.lo + '–' + tempoRange.hi + ' BPM');
         }
 
-        if (filtersCount) filtersCount.textContent = active.length ? ' · ' + active.length : '';
+        var count = activeFilterCount();
+        if (filtersCount) filtersCount.textContent = count ? ' · ' + count : '';
 
         Array.prototype.forEach.call(chiprow.querySelectorAll('[data-chip]'), function (chip) {
             chip.remove();
@@ -459,7 +578,7 @@
     }
 
     function labelForLicence(key) {
-        var button = document.querySelector('.licence-chip[data-licence="' + key + '"]');
+        var button = document.querySelector('.licence-chip[data-licence="' + key + '"] .licence-chip-name');
         return button ? button.textContent : key;
     }
 
@@ -641,5 +760,6 @@
         }
     });
 
+    restoreFilters();
     apply();
 })();
