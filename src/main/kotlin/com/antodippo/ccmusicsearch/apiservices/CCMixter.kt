@@ -68,12 +68,30 @@ class CCMixter(private val apiClient: APIClient): APIService {
                 externalLink = URI.create(upload["file_page_url"]?.asText().toString()),
                 license = CCLicense.fromUrl(upload["license_url"].asText()),
                 service = SearchService.CCMIXTER,
-                popularity = upload["upload_num_scores"]?.asLong()
+                popularity = upload["upload_num_scores"]?.asLong(),
+                previewUrl = previewUrl(upload["files"])
             )
         } catch (e: Exception) {
             logger.warn { "Skipping ccMixter upload ${upload["upload_id"]?.asText()}: ${e.message}" }
             null
         }
+
+    /**
+     * Direct stream URL for the first playable audio file, upgraded from http to https so
+     * browsers do not block it as mixed content on https://ccmusicsearch.com.
+     */
+    private fun previewUrl(files: JsonNode?): URI? =
+        files
+            ?.firstOrNull { file ->
+                val info = file["file_format_info"]
+                info?.get("media-type")?.asText() == "audio" ||
+                    info?.get("mime_type")?.asText()?.startsWith("audio/") == true
+            }
+            ?.get("download_url")
+            ?.asText()
+            ?.takeIf { it.isNotBlank() }
+            ?.replaceFirst("http://", "https://")
+            ?.let { runCatching { URI.create(it) }.getOrNull() }
 
     /**
      * The playing time of the first file that has one, or 0 — which the length filter

@@ -32,7 +32,8 @@ class JamendoTest {
                 date = LocalDate.parse("2020-05-02"),
                 externalLink = URI.create("https://www.jamendo.com/track/1760388"),
                 license = CCLicense.CC_BY_SA,
-                service = SearchService.JAMENDO
+                service = SearchService.JAMENDO,
+                previewUrl = URI.create("https://mp3l.jamendo.com/?trackid=1760388&format=mp31&from=5DvycgHMJJxucr8lUitSKg%3D%3D%7CnEspxSnngIKIIw27%2FiH8mQ%3D%3D")
             ),
             SearchResult(
                 author = "Agnes",
@@ -43,7 +44,8 @@ class JamendoTest {
                 date = LocalDate.parse("2020-05-01"),
                 externalLink = URI.create("https://www.jamendo.com/track/1759840"),
                 license = CCLicense.CC_BY_NC_ND,
-                service = SearchService.JAMENDO
+                service = SearchService.JAMENDO,
+                previewUrl = URI.create("https://mp3l.jamendo.com/?trackid=1759840&format=mp31&from=am72R3QL7zbJ6SQtn4NXqQ%3D%3D%7CvMXl8qY7AaK7rtk9yH21mA%3D%3D")
             )
         )
 

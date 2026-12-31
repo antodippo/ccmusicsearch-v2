@@ -31,7 +31,8 @@ class FreesoundTest {
                 date = LocalDate.parse("2023-08-05"),
                 externalLink = URI.create("https://freesound.org/people/daviddryden/sounds/698458/"),
                 license = CCLicense.CC_BY_NC,
-                service = SearchService.FREESOUND
+                service = SearchService.FREESOUND,
+                previewUrl = URI.create("https://cdn.freesound.org/previews/698/698458_1234-hq.mp3")
             ),
             SearchResult(
                 author = "daviddryden",
@@ -42,7 +43,8 @@ class FreesoundTest {
                 date = LocalDate.parse("2023-08-05"),
                 externalLink = URI.create("https://freesound.org/people/daviddryden/sounds/698456/"),
                 license = CCLicense.CC_BY_NC,
-                service = SearchService.FREESOUND
+                service = SearchService.FREESOUND,
+                previewUrl = null
             )
         )
 

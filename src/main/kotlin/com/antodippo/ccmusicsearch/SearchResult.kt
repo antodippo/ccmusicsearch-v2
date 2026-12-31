@@ -19,6 +19,8 @@ data class SearchResult(
     // Whatever the service uses to say "people came back to this one": plays, downloads,
     // ratings. Only comparable within a single service, never across them.
     val popularity: Long? = null,
+    // Direct audio stream URL for in-row previews when the upstream catalogue exposes one.
+    val previewUrl: URI? = null,
 )
 
 enum class SearchService {

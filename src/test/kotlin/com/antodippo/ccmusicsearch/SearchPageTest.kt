@@ -271,4 +271,15 @@ class SearchPageTest {
         assertEquals("disc-1", page.results[6].discClass)
         assertEquals(listOf(0, 1, 2, 3, 4, 5, 6, 7), page.results.map { it.position })
     }
+
+    @Test
+    fun testItCarriesPreviewUrlsOnlyWhenTheServiceExposedOne() {
+        val withPreview = songOf(result().copy(previewUrl = URI.create("https://example.org/preview.mp3")))
+        assertTrue(withPreview.hasPreview)
+        assertEquals("https://example.org/preview.mp3", withPreview.previewUrl)
+
+        val withoutPreview = songOf(result())
+        assertFalse(withoutPreview.hasPreview)
+        assertEquals(null, withoutPreview.previewUrl)
+    }
 }

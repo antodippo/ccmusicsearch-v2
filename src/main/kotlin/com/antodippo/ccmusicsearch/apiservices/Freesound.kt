@@ -25,7 +25,7 @@ class Freesound(private val apiClient: APIClient) : APIService {
         val response: HttpResponse<String>
         val tracksArray: JsonNode?
         try {
-            val fields = "id,name,username,tags,duration,created,url,license,num_downloads"
+            val fields = "id,name,username,tags,duration,created,url,license,num_downloads,previews"
             // page_size=150 is the documented ceiling; one large request rather than
             // several paged ones keeps us well inside the rate limit.
             // sort=score is Freesound's relevance order. The duration floor is the only
@@ -55,11 +55,20 @@ class Freesound(private val apiClient: APIClient) : APIService {
                     externalLink = URI.create(it["url"].asText()),
                     license = CCLicense.fromUrl(it["license"].asText()),
                     service = SearchService.FREESOUND,
-                    popularity = it["num_downloads"]?.asLong()
+                    popularity = it["num_downloads"]?.asLong(),
+                    previewUrl = previewUrl(it["previews"])
                 )
             }
         }
 
         return emptyList()
+    }
+
+    private fun previewUrl(previews: JsonNode?): URI? {
+        if (previews == null || !previews.isObject) return null
+        val url = listOf("preview-hq-mp3", "preview-lq-mp3", "preview-hq-ogg", "preview-lq-ogg")
+            .firstNotNullOfOrNull { key -> previews[key]?.asText()?.takeIf { it.isNotBlank() } }
+            ?: return null
+        return runCatching { URI.create(url) }.getOrNull()
     }
 }

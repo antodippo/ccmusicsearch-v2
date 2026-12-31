@@ -31,7 +31,11 @@
       "created": "2023-08-05T13:17:56",
       "license": "https://creativecommons.org/licenses/by-nc/4.0/",
       "duration": 28.61,
-      "username": "daviddryden"
+      "username": "daviddryden",
+      "previews": {
+        "preview-hq-mp3": "https://cdn.freesound.org/previews/698/698458_1234-hq.mp3",
+        "preview-lq-mp3": "https://cdn.freesound.org/previews/698/698458_1234-lq.mp3"
+      }
     },
     {
       "id": 698456,
